@@ -2,8 +2,7 @@ import { Router } from 'express';
 import { LoanController } from '../controllers/loan.controller';
 import {
   validateLoanIdParameter,
-  validateLoanPayload,
-  validateLoanSearchQuery
+  validateLoanPayload
 } from '../middlewares/validateLoan.middleware';
 import { authenticate, authorize } from '../middlewares/auth.middleware';
 
@@ -12,9 +11,8 @@ const router = Router();
 router.use(authenticate);
 router.post('/', authorize('GUARDA'), validateLoanPayload, LoanController.createLoan);
 router.get(
-  '/search',
+  ['/search', '/history'],
   authorize('ADMIN', 'GUARDA', 'INSTRUCTOR'),
-  validateLoanSearchQuery,
   LoanController.getLoansByFilter
 );
 router.get(

@@ -30,6 +30,7 @@ model Room {
   estado       String      @default("OPERATIVO") @db.VarChar(20)
   equipment    Equipment[]
   loans        Loan[]
+  incidents    Incident[]
 
   @@map("rooms")
 }
@@ -67,15 +68,18 @@ model Loan {
 
 model Incident {
   id          BigInt    @id @default(autoincrement())
-  equipmentId String    @map("equipment_id") @db.Uuid
+  equipmentId String?   @map("equipment_id") @db.Uuid
+  roomId      String?   @map("room_id") @db.Uuid
   reportedBy  String    @map("reported_by") @db.Uuid
   descripcion String    @db.Text
   prioridad   String    @db.VarChar(10)
   estado      String    @default("PENDIENTE") @db.VarChar(16)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  room        Room?      @relation(fields: [roomId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reporter    User      @relation("IncidentReporter", fields: [reportedBy], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([equipmentId, estado], map: "idx_incidents_equipment_status")
+  @@index([roomId, estado], map: "idx_incidents_room_status")
   @@map("incidents")
 }

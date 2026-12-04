@@ -1,9 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ICreateLoanRequestDTO } from '../dtos/loan.dto';
-
-const isUuid = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+import { isPositiveBigInt, isUuid } from './catalog-input';
 
 const isCreateLoanDTO = (value: unknown): value is ICreateLoanRequestDTO => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -21,7 +18,7 @@ const isCreateLoanDTO = (value: unknown): value is ICreateLoanRequestDTO => {
     isUuid(loan.roomId) &&
     isUuid(loan.instructorId) &&
     typeof loan.numeroPc === 'number' &&
-    Number.isInteger(loan.numeroPc)
+    Number.isInteger(loan.numeroPc) && loan.numeroPc > 0 && loan.numeroPc <= 2147483647
   );
 };
 
@@ -49,39 +46,11 @@ export const validateLoanIdParameter = (
   next: NextFunction
 ): void => {
   const { id } = req.params;
-  const isPositiveBigInt =
-    /^[1-9]\d*$/.test(id) &&
-    id.length <= 19 &&
-    BigInt(id) <= 9223372036854775807n;
-
-  if (!isPositiveBigInt) {
+  if (!isPositiveBigInt(id)) {
     res.status(400).json({
       success: false,
       code: 'VALIDATION_ERROR',
       error: 'El identificador del préstamo debe ser un entero positivo.'
-    });
-    return;
-  }
-
-  next();
-};
-
-export const validateLoanSearchQuery = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
-  const { roomId } = req.query;
-  const isUuid =
-    roomId === undefined ||
-    (typeof roomId === 'string' &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId));
-
-  if (!isUuid) {
-    res.status(400).json({
-      success: false,
-      code: 'VALIDATION_ERROR',
-      error: 'El filtro roomId debe ser un UUID válido.'
     });
     return;
   }

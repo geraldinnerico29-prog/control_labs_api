@@ -88,7 +88,9 @@ CREATE TABLE incidents (
 
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-  equipment_id UUID NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+  equipment_id UUID REFERENCES equipment(id) ON DELETE RESTRICT,
+
+  room_id UUID REFERENCES rooms(id) ON DELETE RESTRICT ON UPDATE CASCADE,
 
   reported_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
 
@@ -98,7 +100,9 @@ CREATE TABLE incidents (
 
   estado VARCHAR(16) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'EN_PROCESO', 'RESUELTA')),
 
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT incidents_one_target CHECK ((equipment_id IS NULL) <> (room_id IS NULL))
 
 );
 
@@ -107,6 +111,7 @@ CREATE INDEX idx_equipment_room ON equipment(room_id);
 CREATE INDEX idx_loans_room_created ON loans(room_id, created_at DESC);
 
 CREATE INDEX idx_incidents_equipment_status ON incidents(equipment_id, estado);
+CREATE INDEX idx_incidents_room_status ON incidents(room_id, estado);
 
 -- =========================================================================
 

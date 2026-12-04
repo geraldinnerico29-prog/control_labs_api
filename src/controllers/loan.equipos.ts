@@ -1,37 +1,43 @@
-﻿import { Request, Response } from 'express';
+import { Request, Response } from 'express';
+import { choice, fields, optional, requiredText, uuid } from '../middlewares/catalog-input';
+import { equipment } from '../repositories/prisma-catalog.repository';
 
-export class loanequipos {
-  public static createEquipo = (req: Request, res: Response): void => {
-    // TODO: registrar un nuevo equipo vinculado a un ambiente de laboratorio (req.body) y responder 201 con el equipo creado.
-    res.status(501).json({
-      success: false,
-      message: 'El registro de equipos de cómputo/hardware todavía no está implementado.'
-    });
-  };
+const states = ['OPERATIVO', 'MANTENIMIENTO', 'FUERA_DE_SERVICIO'] as const;
+const types = ['COMPUTADOR', 'MOUSE', 'TECLADO', 'CARGADOR', 'TELEVISOR', 'CONTROL_TV'] as const;
+const status = (value: unknown) => choice(value, 'estado', states);
+const room = (value: unknown) => uuid(value, 'roomId');
 
-  public static getEquipos = (req: Request, res: Response): void => {
-    // TODO: tomar los filtros (ej. ambienteId) de req.query, llamar al servicio y responder con los resultados.
-    res.status(501).json({
-      success: false,
-      message: 'La consulta y filtrado de equipos todavía no está implementada.'
+export const loanequipos = {
+  async getEquipos(req: Request, res: Response) {
+    const data = await equipment.list({
+      roomId: optional(req.query.roomId ?? req.query.ambienteId, room),
+      estado: optional(req.query.estado, status)
     });
-  };
+    res.json({ success: true, data });
+  },
 
-  public static getEquipoById = (req: Request, res: Response): void => {
-    const { id } = req.params;
-    // TODO: pasar id a la operación de consulta y responder con el equipo encontrado.
-    res.status(501).json({
-      success: false,
-      message: `La consulta del equipo ${id} todavía no está implementada.`
-    });
-  };
+  async getEquipoById(req: Request<{ id: string }>, res: Response) {
+    res.json({ success: true, data: await equipment.find(uuid(req.params.id, 'id')) });
+  },
 
-  public static patchEstadoEquipo = (req: Request, res: Response): void => {
-    const { id } = req.params;
-    // TODO: actualizar parcialmente el estado técnico del equipo (ej. "en mantenimiento") o cambiar su ubicación usando req.body.
-    res.status(501).json({
-      success: false,
-      message: `La actualización parcial del estado del equipo ${id} todavía no está implementada.`
+  async createEquipo(req: Request, res: Response) {
+    const body = fields(req.body, ['placaSena', 'codigoActivo', 'tipo', 'roomId', 'estado']);
+    const data = await equipment.create({
+      placaSena: requiredText(body.placaSena, 'placaSena', 50),
+      codigoActivo: requiredText(body.codigoActivo, 'codigoActivo', 100),
+      tipo: choice(body.tipo, 'tipo', types),
+      roomId: room(body.roomId),
+      estado: optional(body.estado, status)
     });
-  };
-}
+    res.status(201).json({ success: true, data });
+  },
+
+  async patchEstadoEquipo(req: Request<{ id: string }>, res: Response) {
+    const body = fields(req.body, ['estado', 'roomId']);
+    const data = await equipment.update(uuid(req.params.id, 'id'), {
+      estado: optional(body.estado, status),
+      roomId: optional(body.roomId, room)
+    });
+    res.json({ success: true, data });
+  }
+};

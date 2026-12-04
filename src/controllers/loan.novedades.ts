@@ -1,37 +1,57 @@
-﻿import { Request, Response } from 'express';
+import { Request, Response } from 'express';
+import { DomainError } from '../errors/domain.error';
+import {
+  choice, fields, invalid, isPositiveBigInt, optional, requiredText, uuid
+} from '../middlewares/catalog-input';
+import { incidents } from '../repositories/prisma-catalog.repository';
 
-export class loannovedades {
-  public static createNovedad = (req: Request, res: Response): void => {
-    // TODO: llamar al servicio con req.body para registrar un reporte de novedad asociado a un equipo o ambiente y responder 201.
-    res.status(501).json({
-      success: false,
-      message: 'El registro del reporte de novedad/incidencia todavía no está implementado.'
-    });
-  };
+const states = ['PENDIENTE', 'EN_PROCESO', 'RESUELTA'] as const;
+const priorities = ['BAJA', 'MEDIA', 'ALTA'] as const;
+const status = (value: unknown) => choice(value, 'estado', states);
+const priority = (value: unknown) => choice(value, 'prioridad', priorities);
+const equipmentId = (value: unknown) => uuid(value, 'equipmentId');
+const roomId = (value: unknown) => uuid(value, 'roomId');
+const incidentId = (id: string) => isPositiveBigInt(id)
+  ? BigInt(id)
+  : invalid('El identificador de la novedad debe ser un entero positivo.');
 
-  public static getNovedades = (req: Request, res: Response): void => {
-    // TODO: tomar los filtros de req.query, llamar al servicio y responder con el historial completo de incidencias reportadas.
-    res.status(501).json({
-      success: false,
-      message: 'La consulta del historial de novedades e incidencias todavía no está implementada.'
+export const loannovedades = {
+  async getNovedades(req: Request, res: Response) {
+    const roomFilter = optional(req.query.roomId, roomId);
+    const data = await incidents.list({
+      estado: optional(req.query.estado, status),
+      prioridad: optional(req.query.prioridad, priority),
+      equipmentId: optional(req.query.equipmentId, equipmentId),
+      OR: roomFilter ? [{ roomId: roomFilter }, { equipment: { roomId: roomFilter } }] : undefined
     });
-  };
+    res.json({ success: true, data });
+  },
 
-  public static getNovedadById = (req: Request, res: Response): void => {
-    const { id } = req.params;
-    // TODO: pasar id a la operación de consulta y responder con el detalle de la novedad.
-    res.status(501).json({
-      success: false,
-      message: `La consulta de la novedad ${id} todavía no está implementada.`
-    });
-  };
+  async getNovedadById(req: Request<{ id: string }>, res: Response) {
+    res.json({ success: true, data: await incidents.find(incidentId(req.params.id)) });
+  },
 
-  public static patchEstadoNovedad = (req: Request, res: Response): void => {
-    const { id } = req.params;
-    // TODO: actualizar parcialmente el estado de una novedad (ej. cambiar de "pendiente" a "en proceso" o "resuelto") mediante req.body.
-    res.status(501).json({
-      success: false,
-      message: `La actualización del estado de la novedad ${id} todavía no está implementada.`
+  async createNovedad(req: Request, res: Response) {
+    if (!req.user) {
+      throw new DomainError('UNAUTHORIZED', 'Debes iniciar sesión para continuar.');
+    }
+    const body = fields(req.body, ['equipmentId', 'roomId', 'descripcion', 'prioridad']);
+    if ((body.equipmentId === undefined) === (body.roomId === undefined)) {
+      invalid('Indica exactamente uno de equipmentId o roomId.');
+    }
+    const data = await incidents.create({
+      equipmentId: optional(body.equipmentId, equipmentId),
+      roomId: optional(body.roomId, roomId),
+      descripcion: requiredText(body.descripcion, 'descripcion', 4000),
+      prioridad: priority(body.prioridad),
+      reportedBy: req.user.id
     });
-  };
-}
+    res.status(201).json({ success: true, data });
+  },
+
+  async patchEstadoNovedad(req: Request<{ id: string }>, res: Response) {
+    const body = fields(req.body, ['estado']);
+    const data = await incidents.update(incidentId(req.params.id), status(body.estado));
+    res.json({ success: true, data });
+  }
+};

@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { loanService } from '../container';
 import { ICreateLoanRequestDTO } from '../dtos/loan.dto';
 import { DomainError } from '../errors/domain.error';
+import { loanSearchFilters } from '../middlewares/loan-search-query';
 
 export class LoanController {
   public static createLoan = async (
@@ -24,14 +25,13 @@ export class LoanController {
   };
 
   public static getLoansByFilter = async (
-    req: Request<Record<string, string>, unknown, unknown, { roomId?: string }>,
+    req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
     try {
-      const { roomId } = req.query;
       const loans = await loanService.getLoans({
-        roomId,
+        ...loanSearchFilters(req.query),
         ...(req.user?.rol === 'INSTRUCTOR' ? { instructorId: req.user.id } : {}),
         ...(req.user?.rol === 'GUARDA' ? { guardaId: req.user.id } : {})
       });

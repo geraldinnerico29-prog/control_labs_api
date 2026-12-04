@@ -64,6 +64,12 @@ export class PrismaLoanRepository implements LoanRepository {
     const loans = await this.database.loan.findMany({
       where: {
         ...(filters.roomId ? { roomId: filters.roomId } : {}),
+        ...(filters.room ? {
+          room: { nombre: { in: [filters.room, 'Sala ' + filters.room], mode: 'insensitive' } }
+        } : {}),
+        ...(filters.createdFrom || filters.createdBefore ? {
+          createdAt: { gte: filters.createdFrom, lt: filters.createdBefore }
+        } : {}),
         ...(filters.instructorId ? { instructorId: filters.instructorId } : {}),
         ...(filters.guardaId ? { guardaId: filters.guardaId } : {})
       },

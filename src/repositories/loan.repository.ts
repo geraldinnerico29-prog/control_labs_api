@@ -11,6 +11,9 @@ export interface Loan extends ICreateLoanDTO {
 
 export interface LoanFilters {
   roomId?: string;
+  room?: string;
+  createdFrom?: Date;
+  createdBefore?: Date;
   instructorId?: string;
   guardaId?: string;
 }
